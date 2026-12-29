@@ -1,8 +1,12 @@
+# Mihomo 通用配置
+# 在「节点订阅」或「本地节点」中填写自己的节点。空组拒绝连接，避免代理流量直连。
+
 port: 7890
 socks-port: 7891
 mixed-port: 7892
-redir-port: 7893
-tproxy-port: 7894
+# 仅在支持相应透明代理的系统上按需启用。
+# redir-port: 7893
+# tproxy-port: 7894
 
 unified-delay: true
 geodata-mode: false
@@ -11,15 +15,13 @@ geo-auto-update: true
 geo-update-interval: 24
 tcp-concurrent: true
 find-process-mode: strict
-global-client-fingerprint: chrome
 
-allow-lan: true
+allow-lan: false
 mode: rule
 log-level: info
 ipv6: false
-udp: true
 
-external-controller: 0.0.0.0:9090
+external-controller: 127.0.0.1:9090
 # external-ui: ui
 # external-ui-url: 'https://github.com/MetaCubeX/metacubexd/archive/refs/heads/gh-pages.zip'
 
@@ -60,420 +62,297 @@ tun:
     - tcp://any:53
   auto-route: true
   auto-detect-interface: true
+  route-exclude-address:
+    - 10.0.0.0/8
+    - 100.64.0.0/10
+    - 127.0.0.0/8
+    - 169.254.0.0/16
+    - 172.16.0.0/12
+    - 192.0.0.0/24
+    - 192.0.2.0/24
+    - 192.88.99.0/24
+    - 192.168.0.0/16
+    - 198.51.100.0/24
+    - 203.0.113.0/24
+    - 224.0.0.0/4
+    - 255.255.255.255/32
 
-# P2P下载端口
+# 本机 P2P 下载专用，始终直连。
 listeners:
   - name: socks5-in-1
     type: socks
     port: 10808
-    listen: 0.0.0.0
+    listen: 127.0.0.1
     udp: true
     users: []
     proxy: DIRECT
 
 dns:
   enable: true
-  prefer-h3: true
-  listen: 0.0.0.0:1053
+  listen: 127.0.0.1:1053
   ipv6: false
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
   fake-ip-filter:
-    - '*.lan'
     - +.lan
-    - '*.local'
     - +.local
     - localhost
     - 'time.*'
     - 'ntp.*'
     - +.msftconnecttest.com
     - +.msftncsi.com
-  default-nameserver:
-    - 223.5.5.5
-    - 223.6.6.6
+  # 系统 DNS 仅用于解析 DoH 服务器的域名。
+  default-nameserver: [system]
   nameserver:
-    - https://223.5.5.5/dns-query
-    - https://223.6.6.6/dns-query
+    - https://doh-pure.onedns.net/dns-query
+    - https://doh.360.cn/dns-query
 
-# 锚点 - 节点订阅的参数 [每12小时更新一次订阅节点，每 300 秒一次健康检查]
-NodeParam:
-  &NodeParam {
-    type: http,
-    interval: 43200,
-    health-check:
-      {
-        enable: true,
-        url: 'https://www.gstatic.com/generate_204',
-        interval: 300,
-        expected-status: 204,
-      },
-  }
+# ────────── 节点订阅 ──────────
+# 取消下方示例的注释并替换 URL。添加多个订阅时，复制「订阅一」整段，修改名称和前缀。
+# 前缀也会参与筛选，请避免使用地区名、倍率或特殊线路标记。
+# 由自动组指定测速地址和候选节点，避免对整个订阅测速。
+# proxy-providers:
+#   订阅一:
+#     type: http
+#     url: 'https://example.com/subscription'
+#     interval: 43200
+#     proxy: DIRECT
+#     override:
+#       additional-prefix: '[订阅一] '
+#     health-check: {enable: false, lazy: false}
 
-# 锚点 - 节点订阅
-proxy-providers:
-  机场名称1:
-    url: '机场1的订阅URL'
-    <<: *NodeParam
-    path: './proxy_providers/机场名称1.yaml'
-    override:
-      additional-prefix: '[机场名称1] ' # 为订阅节点添加机场名称前缀
-  机场名称2:
-    url: '机场2的订阅URL'
-    <<: *NodeParam
-    path: './proxy_providers/机场名称2.yaml'
-    override:
-      additional-prefix: '[机场名称2] ' # 为订阅节点添加机场名称前缀
+# ────────── 本地节点 ──────────
+# proxies:
+#   - {name: 香港 01 1x, type: socks5, server: hk.example.com, port: 1080, udp: true}
 
-# 锚点 - 节点筛选组
-FilterHK: &FilterHK '^(?=.*((?i)🇭🇰|香港|(\b(HK|HKG|Hong)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|(\b(GAME)\b))).*$'
-FilterTW: &FilterTW '^(?=.*((?i)🇹🇼|台湾|(\b(TW|TWN|Tai|Taiwan)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|(\b(GAME)\b))).*$'
-FilterJP: &FilterJP '^(?=.*((?i)🇯🇵|日本|川日|东京|大阪|泉日|埼玉|(\b(JP|JPN|Japan)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|(\b(GAME)\b))).*$'
-FilterKR: &FilterKR '^(?=.*((?i)🇰🇷|韩国|韓|首尔|(\b(KR|KOR|Korea)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|(\b(GAME)\b))).*$'
-FilterSG: &FilterSG '^(?=.*((?i)🇸🇬|新加坡|狮|(\b(SG|SGP|Singapore)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|(\b(GAME)\b))).*$'
-FilterUS: &FilterUS '^(?=.*((?i)🇺🇸|美国|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|(\b(US|USA|United States)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|(\b(GAME)\b))).*$'
-FilterUK: &FilterUK '^(?=.*((?i)🇬🇧|英国|伦敦|(\b(UK|GBR|United Kingdom)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|(\b(GAME)\b))).*$'
-FilterFR: &FilterFR '^(?=.*((?i)🇫🇷|法国|(\b(FR|FRA|France)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|(\b(GAME)\b))).*$'
-FilterDE: &FilterDE '^(?=.*((?i)🇩🇪|德国|(\b(DE|DEU|Germany)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|(\b(GAME)\b))).*$'
-FilterAll: &FilterAll '^(?=.*(.))(?!.*((?i)群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|超时|收藏|福利|邀请|好友|失联|(\b(USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author|Traffic)(\d+)?\b|(\d{4}-\d{2}-\d{2}|\dG)))).*$'
+# ────────── 节点筛选 ──────────
+# 与 Loon 的「节点」「自动候选」正则同步。手动组保留所有倍率，排除空名和套餐公告。
+filters:
+  全球节点: &ManualGlobal '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B)).*$'
+  香港节点: &ManualHK '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇭🇰|香港|深港|[沪滬广廣]港|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung|JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|SG|SGP|Singapore|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))).*$'
+  台湾节点: &ManualTW '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇹🇼|[台臺][湾灣北中南]|高雄|(?<![a-z0-9])(?:TW|TWN|Taiwan|Taipei|Kaohsiung)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇭🇰|香港|深港|[沪滬广廣]港|🇲🇴|澳[门門]|🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|MO|Macau|Macao|JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|SG|SGP|Singapore|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))).*$'
+  日本节点: &ManualJP '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|(?<![a-z0-9])(?:JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇭🇰|香港|深港|[沪滬广廣]港|🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung|SG|SGP|Singapore|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))).*$'
+  新加坡节点: &ManualSG '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇸🇬|新加坡|新嘉坡|[狮獅]城|(?<![a-z0-9])(?:SG|SGP|Singapore)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇭🇰|香港|深港|[沪滬广廣]港|🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung|JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))).*$'
+  美国节点: &ManualUS '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|(?<![a-z0-9])(?:US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇭🇰|香港|深港|[沪滬广廣]港|🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung|JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|SG|SGP|Singapore|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))).*$'
+  澳门节点: &ManualMO '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇲🇴|澳[门門]|(?<![a-z0-9])(?:MO|Macau|Macao)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇭🇰|香港|深港|[沪滬广廣]港|🇹🇼|[台臺][湾灣北中南]|高雄|🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|TW|TWN|Taiwan|Taipei|Kaohsiung|JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|SG|SGP|Singapore|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))).*$'
+  英国节点: &ManualUK '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇭🇰|香港|深港|[沪滬广廣]港|🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung|JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|SG|SGP|Singapore|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))).*$'
 
-# 策略组参数锚点
-# 锚点 - 时延优选参数 [每 60 秒一次惰性健康检查，容差 20ms，时延超过 2 秒判定为失败，失败 3 次则自动触发健康检查]
-UrlTest:
-  &UrlTest {
-    type: url-test,
-    interval: 60,
-    tolerance: 20,
-    lazy: true,
-    url: 'https://www.gstatic.com/generate_204',
-    expected-status: 204,
-    disable-udp: false,
-    timeout: 2000,
-    max-failed-times: 3,
-    hidden: true,
-    include-all-providers: true,
-  }
-# 锚点 - 故障转移参数 [每 60 秒一次惰性健康检查，时延超过 2 秒判定为失败，失败 3 次则自动触发健康检查]
-FallBack:
-  &FallBack {
-    type: fallback,
-    interval: 60,
-    lazy: true,
-    url: 'https://www.gstatic.com/generate_204',
-    expected-status: 204,
-    disable-udp: false,
-    timeout: 2000,
-    max-failed-times: 3,
-    hidden: true,
-  }
-# 锚点 - 负载均衡参数 [每 60 秒一次惰性健康检查，时延超过 2 秒判定为失败，失败 3 次则自动触发健康检查]
-LoadBalance:
-  &LoadBalance {
-    type: load-balance,
-    interval: 60,
-    lazy: true,
-    url: 'https://www.gstatic.com/generate_204',
-    expected-status: 204,
-    disable-udp: false,
-    strategy: consistent-hashing,
-    timeout: 2000,
-    max-failed-times: 3,
-    hidden: true,
-    include-all-providers: true,
-  }
-# 锚点 - 规则参数 [每小时更新一次订阅规则，更新规则时使用直连策略]
-RuleProviders:
-  &RuleProviders {
-    type: http,
-    behavior: classical,
-    interval: 3600,
-    format: yaml,
-    proxy: DIRECT,
-  }
+  # 大流量与自动组仅接受未标倍率或唯一有效的 0 < 倍率 ≤ 1。
+  大流量节点: &Download '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*(?:(?:(?<![\d.\x2c．])(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?:倍率(?!\s*[:：=\d.])|\s*倍(?!率)|(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|\s+(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?!\s*[\d.]))(?![\d.])|(?<![\d.\x2c．])(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z]))\s*[:：=]?\s*(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])(?:\s*(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?![\d.]))?)(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*)?$'
+  # 自动组另排除实验、测试、游戏、回国、校园网和地区冲突的节点。
+  全球自动候选: &AutoGlobal '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?!.*(?:[实實][验驗]|[测測][试試]|[游遊][戏戲]|🎮|回[国國]|校[园園]|(?<![a-z0-9])(?:test|testing|game|gaming|experimental)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:→|⇒|⇄|⇆|->|=>|(?<![a-z0-9])via(?![a-z0-9])))(?!(?=.*(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?=.*(?:🇭🇰|香港|深港|[沪滬广廣]港|🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung|JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|SG|SGP|Singapore|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))|(?=.*(?:🇭🇰|香港|深港|[沪滬广廣]港|🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?=.*(?:🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|SG|SGP|Singapore|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))|(?=.*(?:🇭🇰|香港|深港|[沪滬广廣]港|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?=.*(?:🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|(?<![a-z0-9])(?:MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))|(?=.*(?:🇲🇴|澳[门門]|(?<![a-z0-9])(?:MO|Macau|Macao)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?=.*(?:🇹🇼|[台臺][湾灣北中南]|高雄|(?<![a-z0-9])(?:TW|TWN|Taiwan|Taipei|Kaohsiung)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))|(?=.*(?:🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇸🇬|新加坡|新嘉坡|[狮獅]城|(?<![a-z0-9])(?:JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|SG|SGP|Singapore)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?=.*(?:🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))|(?=.*(?:🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|(?<![a-z0-9])(?:JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?=.*(?:🇸🇬|新加坡|新嘉坡|[狮獅]城|(?<![a-z0-9])(?:SG|SGP|Singapore)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))|(?=.*(?:🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|(?<![a-z0-9])(?:US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?=.*(?:🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))))(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*(?:(?:(?<![\d.\x2c．])(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?:倍率(?!\s*[:：=\d.])|\s*倍(?!率)|(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|\s+(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?!\s*[\d.]))(?![\d.])|(?<![\d.\x2c．])(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z]))\s*[:：=]?\s*(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])(?:\s*(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?![\d.]))?)(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*)?$'
+  香港自动候选: &AutoHK '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇭🇰|香港|深港|[沪滬广廣]港|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung|JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|SG|SGP|Singapore|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))))(?!.*(?:[实實][验驗]|[测測][试試]|[游遊][戏戲]|🎮|回[国國]|校[园園]|(?<![a-z0-9])(?:test|testing|game|gaming|experimental)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*(?:(?:(?<![\d.\x2c．])(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?:倍率(?!\s*[:：=\d.])|\s*倍(?!率)|(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|\s+(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?!\s*[\d.]))(?![\d.])|(?<![\d.\x2c．])(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z]))\s*[:：=]?\s*(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])(?:\s*(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?![\d.]))?)(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*)?$'
+  台湾自动候选: &AutoTW '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇹🇼|[台臺][湾灣北中南]|高雄|(?<![a-z0-9])(?:TW|TWN|Taiwan|Taipei|Kaohsiung)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇭🇰|香港|深港|[沪滬广廣]港|🇲🇴|澳[门門]|🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|MO|Macau|Macao|JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|SG|SGP|Singapore|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))))(?!.*(?:[实實][验驗]|[测測][试試]|[游遊][戏戲]|🎮|回[国國]|校[园園]|(?<![a-z0-9])(?:test|testing|game|gaming|experimental)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*(?:(?:(?<![\d.\x2c．])(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?:倍率(?!\s*[:：=\d.])|\s*倍(?!率)|(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|\s+(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?!\s*[\d.]))(?![\d.])|(?<![\d.\x2c．])(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z]))\s*[:：=]?\s*(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])(?:\s*(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?![\d.]))?)(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*)?$'
+  日本自动候选: &AutoJP '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|(?<![a-z0-9])(?:JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇭🇰|香港|深港|[沪滬广廣]港|🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung|SG|SGP|Singapore|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))))(?!.*(?:[实實][验驗]|[测測][试試]|[游遊][戏戲]|🎮|回[国國]|校[园園]|(?<![a-z0-9])(?:test|testing|game|gaming|experimental)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*(?:(?:(?<![\d.\x2c．])(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?:倍率(?!\s*[:：=\d.])|\s*倍(?!率)|(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|\s+(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?!\s*[\d.]))(?![\d.])|(?<![\d.\x2c．])(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z]))\s*[:：=]?\s*(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])(?:\s*(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?![\d.]))?)(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*)?$'
+  新加坡自动候选: &AutoSG '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇸🇬|新加坡|新嘉坡|[狮獅]城|(?<![a-z0-9])(?:SG|SGP|Singapore)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇭🇰|香港|深港|[沪滬广廣]港|🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung|JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))))(?!.*(?:[实實][验驗]|[测測][试試]|[游遊][戏戲]|🎮|回[国國]|校[园園]|(?<![a-z0-9])(?:test|testing|game|gaming|experimental)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*(?:(?:(?<![\d.\x2c．])(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?:倍率(?!\s*[:：=\d.])|\s*倍(?!率)|(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|\s+(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?!\s*[\d.]))(?![\d.])|(?<![\d.\x2c．])(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z]))\s*[:：=]?\s*(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])(?:\s*(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?![\d.]))?)(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*)?$'
+  美国自动候选: &AutoUS '(?i)^(?=.*\S)(?!.*(?:剩[余餘]流量|流量(?:剩[余餘]|重置|已用|[：:])|[总總]流量|已用流量|到期[时時][间間]|套餐到期|下次重置|重置日期|[订訂][阅閱]地址|官[网網](?:地址|[：:])|(?:^|\s)(?:Traffic\s*(?:[:：]|Left)|Remaining Data|Expires?[ :：]|Valid Until|Reset Date)|[0-9.]+\s*[KMGT]i?B\s*/\s*[0-9.]+\s*[KMGT]i?B))(?=.*(?:🇺🇸|美[国國东西東]|洛杉[矶磯]|[纽紐][约約]|西雅[图圖]|[达達]拉斯|芝加哥|[旧舊]金山|[硅矽]谷|(?<![a-z0-9])(?:US|USA|United[ _-]*States(?:[ _-]*of[ _-]*America)?|Los[ _-]*Angeles|New[ _-]*York|Seattle|Dallas|Chicago|San[ _-]*Francisco)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?!.*(?:(?:→|⇒|⇄|⇆|->|=>|(?!🇨🇳|🇭🇰|🇲🇴|🇹🇼|🇯🇵|🇸🇬|🇺🇸|🇬🇧)[🇦-🇿][🇦-🇿]|[韩韓德法][国國]|加拿大|阿曼|[马馬][来來]西[亚亞]|越南|阿[联聯]酋|新西[兰蘭]|澳大利[亚亞]|俄[罗羅]斯|哥斯[达達]黎加|(?<![a-z0-9])(?:via|KR|DE|CA|MY|VN|AE|NZ|FR|AU|Oman|Germany|Canada|Korea|Australia|France|Russia)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))|(?:🇭🇰|香港|深港|[沪滬广廣]港|🇲🇴|澳[门門]|🇹🇼|[台臺][湾灣北中南]|高雄|🇯🇵|日本|[东東]京|大阪|埼玉|名古屋|福[冈岡]|🇸🇬|新加坡|新嘉坡|[狮獅]城|🇬🇧|英[国國]|[伦倫]敦|曼[彻徹]斯特|(?<![a-z0-9])(?:HK|HKG|Hong[ _-]*Kong|MO|Macau|Macao|TW|TWN|Taiwan|Taipei|Kaohsiung|JP|JPN|Japan|Tokyo|Osaka|Nagoya|Fukuoka|SG|SGP|Singapore|UK|GBR|(?<![0-9]\s)GB|United[ _-]*Kingdom|Great[ _-]*Britain|Britain|England|London|Manchester)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9])))))(?!.*(?:[实實][验驗]|[测測][试試]|[游遊][戏戲]|🎮|回[国國]|校[园園]|(?<![a-z0-9])(?:test|testing|game|gaming|experimental)(?:[0-9]+(?=x[0-9])|[0-9]*(?![a-z0-9]))))(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*(?:(?:(?<![\d.\x2c．])(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?:倍率(?!\s*[:：=\d.])|\s*倍(?!率)|(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|\s+(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?!\s*[\d.]))(?![\d.])|(?<![\d.\x2c．])(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z]))\s*[:：=]?\s*(?:0*\.[0-9]*[1-9][0-9]*|0*1(?:\.0+)?)(?![\d.\x2c．])(?:\s*(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))(?![\d.]))?)(?:(?!(?:(?:[×✕✖＊*Ｘ]|(?<![a-z])x(?![a-z])|(?<=[0-9])x|x(?=[0-9]))|倍|(?:倍率|(?<![a-z])(?:rate|multiplier)(?![a-z])))).)*)?$'
 
-# 策略组
+# ────────── 策略组 ──────────
+manual: &Manual
+  type: select
+  include-all: true
+  empty-fallback: REJECT
+
+auto: &Auto
+  <<: *Manual
+  type: url-test
+  url: &TestURL http://www.gstatic.com/generate_204
+  expected-status: 204
+  interval: 300
+  tolerance: 50
+  timeout: 5000
+  lazy: false
+
 proxy-groups:
-  - {
-      name: 全球节点选择,
-      type: select,
-      include-all-providers: true,
-      filter: *FilterAll,
-    }
-  - {
-      name: AI,
-      type: select,
-      proxies:
-        [
-          全球节点选择,
-          香港策略,
-          台湾策略,
-          日本策略,
-          韩国策略,
-          新加坡策略,
-          美国策略,
-          英国策略,
-          法国策略,
-          德国策略,
-        ],
-    }
-  - {
-      name: Telegram,
-      type: select,
-      proxies:
-        [
-          全球节点选择,
-          香港策略,
-          台湾策略,
-          日本策略,
-          韩国策略,
-          新加坡策略,
-          美国策略,
-          英国策略,
-          法国策略,
-          德国策略,
-        ],
-    }
-  - {
-      name: TikTok,
-      type: select,
-      proxies:
-        [
-          全球节点选择,
-          香港策略,
-          台湾策略,
-          日本策略,
-          韩国策略,
-          新加坡策略,
-          美国策略,
-          英国策略,
-          法国策略,
-          德国策略,
-        ],
-    }
-  - {
-      name: Speedtest国际,
-      type: select,
-      proxies:
-        [
-          PASS,
-          DIRECT,
-          全球节点选择,
-          香港策略,
-          台湾策略,
-          日本策略,
-          韩国策略,
-          新加坡策略,
-          美国策略,
-          英国策略,
-          法国策略,
-          德国策略,
-        ],
-    }
-  - {
-      name: PayPal,
-      type: select,
-      proxies:
-        [
-          全球节点选择,
-          香港策略,
-          台湾策略,
-          日本策略,
-          韩国策略,
-          新加坡策略,
-          美国策略,
-          英国策略,
-          法国策略,
-          德国策略,
-        ],
-    }
-  - {
-      name: 游戏,
-      type: select,
-      proxies:
-        [
-          PASS,
-          DIRECT,
-          全球节点选择,
-          香港策略,
-          台湾策略,
-          日本策略,
-          韩国策略,
-          新加坡策略,
-          美国策略,
-          英国策略,
-          法国策略,
-          德国策略,
-        ],
-    }
-  - {
-      name: 兜底后备策略,
-      <<: *FallBack,
-      proxies:
-        [
-          香港自动测速,
-          台湾自动测速,
-          日本自动测速,
-          韩国自动测速,
-          新加坡自动测速,
-          美国自动测速,
-          英国自动测速,
-          法国自动测速,
-          德国自动测速,
-        ],
-    }
+  - name: 默认代理
+    type: select
+    proxies: [全球手动, 香港手动, 台湾手动, 日本手动, 新加坡手动, 美国手动, 澳门手动, 英国手动, 全球自动, 香港自动, 台湾自动, 日本自动, 新加坡自动, 美国自动, 跨区后备]
+    icon: https://raw.githubusercontent.com/jennieveloramae/Icons/main/groups/Proxy.png
+  - name: AI 服务
+    <<: *Manual
+    filter: *ManualGlobal
+    default-selected: 默认代理
+    proxies: [美国手动, 日本手动, 新加坡手动, 台湾手动, 英国手动, 全球手动, 默认代理, 美国自动, 日本自动, 新加坡自动, 台湾自动, 全球自动]
+    icon: https://raw.githubusercontent.com/jennieveloramae/Icons/main/groups/AI.png
+  # 默认不绑定规则，可将下方 YouTube 等规则的策略改为「大流量」。
+  - name: 大流量
+    <<: *Manual
+    filter: *Download
+    icon: https://raw.githubusercontent.com/jennieveloramae/Icons/main/groups/Download.png
 
-  # 国家/地区手动选择组：默认优先使用对应的自动选择，也可手动选择具体节点
-  - {
-      name: 香港策略,
-      type: select,
-      proxies: [香港自动选择],
-      include-all-providers: true,
-      filter: *FilterHK,
-    }
-  - {
-      name: 台湾策略,
-      type: select,
-      proxies: [台湾自动选择],
-      include-all-providers: true,
-      filter: *FilterTW,
-    }
-  - {
-      name: 日本策略,
-      type: select,
-      proxies: [日本自动选择],
-      include-all-providers: true,
-      filter: *FilterJP,
-    }
-  - {
-      name: 韩国策略,
-      type: select,
-      proxies: [韩国自动选择],
-      include-all-providers: true,
-      filter: *FilterKR,
-    }
-  - {
-      name: 新加坡策略,
-      type: select,
-      proxies: [新加坡自动选择],
-      include-all-providers: true,
-      filter: *FilterSG,
-    }
-  - {
-      name: 美国策略,
-      type: select,
-      proxies: [美国自动选择],
-      include-all-providers: true,
-      filter: *FilterUS,
-    }
-  - {
-      name: 英国策略,
-      type: select,
-      proxies: [英国自动选择],
-      include-all-providers: true,
-      filter: *FilterUK,
-    }
-  - {
-      name: 法国策略,
-      type: select,
-      proxies: [法国自动选择],
-      include-all-providers: true,
-      filter: *FilterFR,
-    }
-  - {
-      name: 德国策略,
-      type: select,
-      proxies: [德国自动选择],
-      include-all-providers: true,
-      filter: *FilterDE,
-    }
+  - name: 全球手动
+    <<: *Manual
+    filter: *ManualGlobal
+    icon: https://raw.githubusercontent.com/jennieveloramae/Icons/main/groups/Earth.png
+  - name: 香港手动
+    <<: *Manual
+    filter: *ManualHK
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Hong_Kong.png
+  - name: 台湾手动
+    <<: *Manual
+    filter: *ManualTW
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Taiwan.png
+  - name: 日本手动
+    <<: *Manual
+    filter: *ManualJP
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Japan.png
+  - name: 新加坡手动
+    <<: *Manual
+    filter: *ManualSG
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Singapore.png
+  - name: 美国手动
+    <<: *Manual
+    filter: *ManualUS
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/United_States.png
+  - name: 澳门手动
+    <<: *Manual
+    filter: *ManualMO
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Macao.png
+  - name: 英国手动
+    <<: *Manual
+    filter: *ManualUK
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/United_Kingdom.png
 
-  # 国家/地区自动选择组：本国节点不可用时转入全局兜底
-  - { name: 香港自动选择, <<: *FallBack, proxies: [香港自动测速, 兜底后备策略] }
-  - { name: 台湾自动选择, <<: *FallBack, proxies: [台湾自动测速, 兜底后备策略] }
-  - { name: 日本自动选择, <<: *FallBack, proxies: [日本自动测速, 兜底后备策略] }
-  - { name: 韩国自动选择, <<: *FallBack, proxies: [韩国自动测速, 兜底后备策略] }
-  - { name: 新加坡自动选择, <<: *FallBack, proxies: [新加坡自动测速, 兜底后备策略] }
-  - { name: 美国自动选择, <<: *FallBack, proxies: [美国自动测速, 兜底后备策略] }
-  - { name: 英国自动选择, <<: *FallBack, proxies: [英国自动测速, 兜底后备策略] }
-  - { name: 法国自动选择, <<: *FallBack, proxies: [法国自动测速, 兜底后备策略] }
-  - { name: 德国自动选择, <<: *FallBack, proxies: [德国自动测速, 兜底后备策略] }
+  - name: 全球自动
+    <<: *Auto
+    filter: *AutoGlobal
+    icon: https://raw.githubusercontent.com/jennieveloramae/Icons/main/groups/UrlTest.png
+  - name: 香港自动
+    <<: *Auto
+    filter: *AutoHK
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/HK.png
+  - name: 台湾自动
+    <<: *Auto
+    filter: *AutoTW
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/TW.png
+  - name: 日本自动
+    <<: *Auto
+    filter: *AutoJP
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/JP.png
+  - name: 新加坡自动
+    <<: *Auto
+    filter: *AutoSG
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/SG.png
+  - name: 美国自动
+    <<: *Auto
+    filter: *AutoUS
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/US.png
 
-  # 国家/地区自动测速内层组
-  - { name: 香港自动测速, <<: *UrlTest, filter: *FilterHK }
-  - { name: 台湾自动测速, <<: *UrlTest, filter: *FilterTW }
-  - { name: 日本自动测速, <<: *UrlTest, filter: *FilterJP }
-  - { name: 韩国自动测速, <<: *UrlTest, filter: *FilterKR }
-  - { name: 新加坡自动测速, <<: *UrlTest, filter: *FilterSG }
-  - { name: 美国自动测速, <<: *UrlTest, filter: *FilterUS }
-  - { name: 英国自动测速, <<: *UrlTest, filter: *FilterUK }
-  - { name: 法国自动测速, <<: *UrlTest, filter: *FilterFR }
-  - { name: 德国自动测速, <<: *UrlTest, filter: *FilterDE }
+  - name: 跨区后备
+    type: fallback
+    proxies: [香港自动, 台湾自动, 日本自动, 新加坡自动, 美国自动]
+    url: *TestURL
+    expected-status: 204
+    interval: 60
+    timeout: 2000
+    lazy: false
+    icon: https://raw.githubusercontent.com/jennieveloramae/Icons/main/groups/Fallback.png
 
-# 订阅规则
+# ────────── 订阅规则 ──────────
+rule: &Rule
+  type: http
+  behavior: classical
+  format: yaml
+  interval: 3600
+  proxy: DIRECT
+
 rule-providers:
-  LAN:
-    <<: *RuleProviders
-    path: './rules/Lan.yaml'
-    url: 'https://kelee.one/Tool/Clash/Rule/LAN_SPLITTER.yaml'
-
-  Direct:
-    <<: *RuleProviders
-    path: './rules/Direct.yaml'
-    url: 'https://kelee.one/Tool/Clash/Rule/Direct.yaml'
-
-  Proxy:
-    <<: *RuleProviders
-    path: './rules/Proxy.yaml'
-    url: 'https://kelee.one/Tool/Clash/Rule/Proxy.yaml'
-
   AI:
-    <<: *RuleProviders
-    path: './rules/AI.yaml'
-    url: 'https://kelee.one/Tool/Clash/Rule/AI.yaml'
-
-  TikTok:
-    <<: *RuleProviders
-    path: './rules/TikTok.yaml'
-    url: 'https://kelee.one/Tool/Clash/Rule/TikTok.yaml'
-
-  Telegram:
-    <<: *RuleProviders
-    path: './rules/Telegram.yaml'
-    url: 'https://rule.kelee.one/Clash/Telegram.yaml'
-
+    <<: *Rule
+    url: https://hub.kelee.one/rules/clash/AI.yaml
   PayPal:
-    <<: *RuleProviders
-    path: './rules/PayPal.yaml'
-    url: 'https://rule.kelee.one/Clash/PayPal.yaml'
+    <<: *Rule
+    format: text
+    url: https://raw.githubusercontent.com/QuixoticHeart/rule-set/ruleset/meta/paypal.list
+  Telegram:
+    <<: *Rule
+    format: text
+    url: https://raw.githubusercontent.com/QuixoticHeart/rule-set/ruleset/meta/telegram.list
+  YouTube:
+    <<: *Rule
+    format: text
+    url: https://raw.githubusercontent.com/QuixoticHeart/rule-set/ruleset/meta/youtube.list
+  GitHub:
+    <<: *Rule
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/GitHub/GitHub.yaml
+  Google:
+    <<: *Rule
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Google/Google.yaml
+  微信:
+    <<: *Rule
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/WeChat/WeChat.yaml
+  抖音:
+    <<: *Rule
+    url: https://rule.kelee.one/Clash/DouYin.yaml
+  Apple:
+    <<: *Rule
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Apple/Apple.yaml
+  Apple 域名:
+    <<: *Rule
+    behavior: domain
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Apple/Apple_Domain.yaml
+  Microsoft 国内:
+    <<: *Rule
+    format: text
+    url: https://raw.githubusercontent.com/QuixoticHeart/rule-set/ruleset/meta/microsoft-cn.list
+  国内综合域名:
+    <<: *Rule
+    format: text
+    url: https://raw.githubusercontent.com/QuixoticHeart/rule-set/ruleset/meta/cn.list
+  Microsoft:
+    <<: *Rule
+    format: text
+    url: https://raw.githubusercontent.com/QuixoticHeart/rule-set/ruleset/meta/microsoft.list
+  Global:
+    <<: *Rule
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Global/Global.yaml
+  Global 域名:
+    <<: *Rule
+    behavior: domain
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Global/Global_Domain.yaml
+  局域网:
+    <<: *Rule
+    url: https://hub.kelee.one/rules/clash/LAN_SPLITTER.yaml
+  中国大陆:
+    <<: *Rule
+    url: https://hub.kelee.one/rules/clash/REGION_SPLITTER.yaml
 
-  SpeedtestIntl:
-    <<: *RuleProviders
-    path: './rules/SpeedtestInternational.yaml'
-    url: 'https://kelee.one/Tool/Clash/Rule/SpeedtestInternational.yaml'
-
-  Game:
-    <<: *RuleProviders
-    path: './rules/Game.yaml'
-    url: 'https://kelee.one/Tool/Clash/Rule/Game.yaml'
-
-  ESET_China:
-    <<: *RuleProviders
-    path: './rules/ESET_China.yaml'
-    url: 'https://kelee.one/Tool/Clash/Rule/ESET_China.yaml'
-
-# 规则指向
+# 子规则只选一次出口。若该出口不支持 UDP，回到主规则拒绝，避免落入后面的直连规则。
 rules:
-  # 自定义规则
-  - DOMAIN-SUFFIX, msftconnecttest.com, DIRECT
+  - SUB-RULE,(NETWORK,TCP),分流
+  - SUB-RULE,(NETWORK,UDP),分流
+  - MATCH,REJECT
 
-  - RULE-SET, LAN, DIRECT
-  - RULE-SET, Direct, DIRECT
-  - RULE-SET, AI, AI
-  - RULE-SET, Telegram, Telegram
-  - RULE-SET, TikTok, TikTok
-  - RULE-SET, SpeedtestIntl, Speedtest国际
-  - RULE-SET, PayPal, PayPal
-  - RULE-SET, Game, 游戏
-  - RULE-SET, ESET_China, DIRECT
-  - RULE-SET, Proxy, 兜底后备策略
-  - GEOIP, CN, DIRECT
-  - MATCH, 兜底后备策略
+sub-rules:
+  分流:
+    # 本地例外和首次下载 GeoIP 数据库
+    - DOMAIN,localhost,DIRECT
+    - DOMAIN-SUFFIX,local,DIRECT
+    - DOMAIN,geodata.kelee.one,DIRECT
+
+    # 补齐可莉 Loon 版 AI 规则中独有的三个组合条件。
+    - AND,((DOMAIN-KEYWORD,chatgpt-async-webps-prod-),(DOMAIN-SUFFIX,webpubsub.azure.com)),AI 服务
+    - AND,((DOMAIN-KEYWORD,openaicom-api-),(DOMAIN-SUFFIX,azurefd.net)),AI 服务
+    - AND,((DOMAIN-KEYWORD,antigravity-auto-updater-),(DOMAIN-SUFFIX,run.app)),AI 服务
+    - RULE-SET,AI,AI 服务,no-resolve
+
+    - RULE-SET,PayPal,默认代理
+    - RULE-SET,Telegram,默认代理,no-resolve
+    - RULE-SET,YouTube,默认代理
+    - RULE-SET,GitHub,默认代理,no-resolve
+    - RULE-SET,Google,默认代理,no-resolve
+
+    - RULE-SET,微信,DIRECT,no-resolve
+    - RULE-SET,抖音,DIRECT
+    - RULE-SET,Apple,DIRECT,no-resolve
+    - RULE-SET,Apple 域名,DIRECT
+    - RULE-SET,Microsoft 国内,DIRECT
+    - RULE-SET,国内综合域名,DIRECT
+
+    - RULE-SET,Microsoft,默认代理
+    - RULE-SET,Global,默认代理,no-resolve
+    - RULE-SET,Global 域名,默认代理
+
+    - RULE-SET,局域网,DIRECT,no-resolve
+    - RULE-SET,中国大陆,DIRECT
+    - MATCH,默认代理
